@@ -1,4 +1,4 @@
-# Mirror to GitLab after CI; GitLab CI publishes the operator image to Harbor.
+# Mirror to GitLab after Go lint/test/build; GitLab CI publishes the operator image to Harbor.
 # Uses org secret GITLAB_TOKEN; Harbor vars inherited from dk-raas/dkai GitLab group.
 name: Mirror to GitLab
 
@@ -6,57 +6,22 @@ on:
   push:
     branches:
       - main
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
   contents: read
 
-env:
-  GITLAB_MIRROR_PATH: dk-raas/dkai/game-servers/windrose-operator
-
 jobs:
-  verify:
-    name: Verify
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Go
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-
-      - name: golangci-lint
-        uses: golangci/golangci-lint-action@v9
-        with:
-          version: v2.12.2
-
-      - name: make ci
-        run: make ci
+  gate:
+    uses: DataKnifeAI/sunobe/.github/workflows/go.yml@main
+    with:
+      race: true
 
   mirror:
-    name: Push to GitLab
-    runs-on: ubuntu-latest
-    needs: [verify]
+    needs: [gate]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Push to GitLab
-        env:
-          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
-        run: |
-          git config user.name "GitHub Actions"
-          git config user.email "actions@github.com"
-          git remote remove gitlab 2>/dev/null || true
-          git remote add gitlab "https://gitlab.com/${{ env.GITLAB_MIRROR_PATH }}.git"
-          git config credential.helper '!f() { echo "username=oauth2"; echo "password=${GITLAB_TOKEN}"; }; f'
-          git fetch gitlab main 2>/dev/null || true
-          git push gitlab HEAD:main --force
+    uses: DataKnifeAI/sunobe/.github/workflows/mirror.yml@main
+    secrets:
+      GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+    with:
+      gitlab_mirror_path: dk-raas/dkai/game-servers/windrose-operator
