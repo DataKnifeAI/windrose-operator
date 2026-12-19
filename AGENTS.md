@@ -9,3 +9,5 @@ Do not add vendor-only instruction files (`CLAUDE.md`, `.cursorrules`, Copilot
 copies, Cursor `.mdc`).
 
 ## This repository
+
+- Do not commit `.env`, API keys, or live `secret.yaml`.
